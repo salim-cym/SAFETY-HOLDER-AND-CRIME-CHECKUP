@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ALERTA PRO | SOS</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#05070a">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #05070a; --accent: #ff3b30; --card: #11141b; --dim: #8e8e93; }
+        body { background: var(--bg); color: white; font-family: 'Inter', sans-serif; margin: 0; overflow: hidden; height: 100vh; }
+        #app { display: flex; flex-direction: column; height: 100vh; }
+        header { padding: 40px 20px 10px; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-weight: 900; font-size: 1.2rem; }
+        .logo span { color: var(--accent); }
+        .view { flex: 1; padding: 20px; display: none; }
+        .view.active { display: block; }
+        
+        /* Radar UI */
+        .radar { height: 200px; background: #000; border-radius: 25px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; }
+        .sweep { position: absolute; width: 200%; height: 200%; top: -50%; left: -50%; background: conic-gradient(from 0deg, transparent 0%, rgba(255,59,48,0.2) 25%, transparent 50%); animation: r 4s linear infinite; }
+        @keyframes r { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .coords { position: absolute; bottom: 10px; right: 15px; font-family: monospace; font-size: 10px; color: var(--accent); }
+
+        /* SOS Button */
+        .sos-area { position: relative; width: 220px; height: 220px; margin: 30px auto; }
+        .ring { transform: rotate(-90deg); }
+        .bar { fill: none; stroke: var(--accent); stroke-width: 8; stroke-dasharray: 565; stroke-dashoffset: 565; transition: 0.1s; stroke-linecap: round; }
+        .btn { position: absolute; top: 10px; left: 10px; width: 200px; height: 200px; border-radius: 50%; border: none; background: #1a1a1b; color: white; font-weight: 900; font-size: 2rem; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .btn:active { background: radial-gradient(circle, #ff3b30, #8b0000); }
+
+        /* Nav */
+        nav { position: fixed; bottom: 20px; left: 5%; width: 90%; background: rgba(20,22,28,0.95); backdrop-filter: blur(10px); border-radius: 30px; display: flex; justify-content: space-around; padding: 15px; border: 1px solid rgba(255,255,255,0.1); }
+        .nav-item { color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: bold; }
+        .nav-item.active { color: var(--accent); }
+    </style>
+</head>
+<body>
+<div id="app">
+    <header><div class="logo">ALERTA <span>PRO</span></div></header>
+
+    <div id="v-home" class="view active">
+        <div class="radar"><div class="sweep"></div><div id="pos" class="coords">SEARCHING SATELLITE...</div></div>
+        <div class="sos-area">
+            <svg width="220" height="220" class="ring"><circle cx="110" cy="110" r="90" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"></circle><circle id="pb" class="bar" cx="110" cy="110" r="90"></circle></svg>
+            <button class="btn" onpointerdown="start()" onpointerup="stop()" onpointerleave="stop()">SOS</button>
+        </div>
+    </div>
+
+    <div id="v-contacts" class="view">
+        <h3 style="margin-top:0">Guardians</h3>
+        <div id="list"></div>
+        <button onclick="add()" style="width:100%; padding:15px; background:var(--accent); border:none; border-radius:12px; color:white; font-weight:bold; margin-top:15px;">+ ADD CONTACT</button>
+    </div>
+
+    <nav>
+        <div class="nav-item active" onclick="tab('home', this)"><i data-lucide="shield"></i><span>SOS</span></div>
+        <div class="nav-item" onclick="tab('contacts', this)"><i data-lucide="users"></i><span>CONTACTS</span></div>
+    </nav>
+</div>
+
+<script>
+    lucide.createIcons();
+    let gs = JSON.parse(localStorage.getItem('alerta_gs') || '[]');
+    let lat, lon, timer, p = 0;
+
+    // REAL LOCATION ENGINE
+    navigator.geolocation.watchPosition(pos => {
+        lat = pos.coords.latitude.toFixed(5); lon = pos.coords.longitude.toFixed(5);
+        document.getElementById('pos').innerText = `LAT: ${lat} | LON: ${lon}`;
+    }, null, {enableHighAccuracy: true});
+
+    // PWA SMS TUNNEL
+    function start() {
+        if (navigator.vibrate) navigator.vibrate(50);
+        timer = setInterval(() => {
+            p += 50; document.getElementById('pb').style.strokeDashoffset = 565 - (p/3000)*565;
+            if (p >= 3000) { blast(); stop(); }
+        }, 50);
+    }
+    function stop() { clearInterval(timer); p = 0; document.getElementById('pb').style.strokeDashoffset = 565; }
+
+    function blast() {
+        if (navigator.vibrate) navigator.vibrate([500, 200, 500]);
+        const msg = `CRITICAL SOS! Location: http://googleusercontent.com/maps.google.com/5${lat},${lon}`;
+        const nums = ['911', ...gs.map(g => g.phone)].join(',');
+        window.location.href = `sms:${nums}?&body=${encodeURIComponent(msg)}`;
+    }
+
+    function tab(id, el) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(`v-${id}`).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+        if(id === 'contacts') render();
+    }
+
+    function add() {
+        const n = prompt("Name:"), ph = prompt("Phone:");
+        if(n && ph) { gs.push({name:n, phone:ph}); localStorage.setItem('alerta_gs', JSON.stringify(gs)); render(); }
+    }
+
+    function render() {
+        document.getElementById('list').innerHTML = gs.map(g => `<div style="background:var(--card); padding:15px; border-radius:12px; margin-top:10px; display:flex; justify-content:space-between;"><b>${g.name}</b><small>${g.phone}</small></div>`).join('');
+    }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
